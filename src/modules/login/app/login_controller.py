@@ -1,3 +1,4 @@
+from uuid import UUID
 from src.shared.infra.external.observability.observability_aws import ObservabilityAWS
 from .login_usecase import LoginUsecase
 from src.shared.helpers.errors.controller_errors import MissingParameters, WrongTypeParameter
@@ -10,7 +11,7 @@ from src.shared.helpers.external_interfaces.http_codes import OK, NotFound, BadR
 class LoginController:
 
     def __init__(self, usecase: LoginUsecase, observability: ObservabilityAWS):
-        self.LoginUsecase = usecase
+        self.usecase = usecase
         self.observability = observability
 
     def __call__(self, request: IRequest) -> IResponse:
@@ -18,8 +19,17 @@ class LoginController:
         try:
             
             id_token = request.data.get("id_token")
-            
+
             #TODO validações controller missing / wtp
+            if id_token is None:
+                MissingParameters('id_token')
+
+            if not isinstance(id_token, str):
+                raise WrongTypeParameter(
+                    fieldName='id_token',
+                    fieldTypeExpected='str',
+                    fieldTypeReceived=id_token.__class__.__name__
+                )
             
             access_token, refresh_token = self.usecase(
                 id_token = id_token

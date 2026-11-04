@@ -1,5 +1,3 @@
-
-
 from tkinter import S
 import base64
 import re
@@ -7,13 +5,15 @@ import os
 import time
 import secrets
 import jwt # Biblioteca PyJWT
+from uuid import UUID
 from google.oauth2 import id_token as google_id_token
 from google.auth.transport import requests
 import json
 import boto3
 
-
+from src.shared.domain.repositories.user_repository_interface import IUserRepository
 from src.shared.helpers.errors.usecase_errors import InvalidJwtFormat, EnvVarNotFound
+from src.shared.infra.external.observability.observability_aws import ObservabilityAWS
 
 _JWT_B64 = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -70,6 +70,10 @@ class LoginUsecase:
         #TODO usar a função la em cima do is_jwt_shape para validar o formato
         # se avaliar para false, raise InvalidJwtFormat
         # usa tb um self.observability.log_error("Formato de JWT inválido")
+        if not _is_jwt_shape(token=id_token):
+            err = InvalidJwtFormat('Invalid JWT Format')
+            self.observability.log_exception(err.message)
+            raise err
         
         try:
             
@@ -85,12 +89,19 @@ class LoginUsecase:
             
         except ValueError as e:
             
-            self.observability.log_error(f"Falha na verificação do Google: {str(e)}")
+            self.observability.log_exception(f"Falha na verificação do Google: {str(e)}")
             raise Exception("Token de autenticação inválido")
         
         #TODO bate o user sub no nosso banco pra procurar o usuário
         # se não encontrar, raise NoItemsFound
         # da o nome pra variável de "user" pra alinha com o código abaixo
+        try:
+            user_sub = UUID(user_sub)
+        except:
+            raise ValueError('user_sub could not be converted to UUID') # @lseixas Qual o melhor tipo de error que posso usar aqui?
+            
+
+        user = self.repo.get_user(user_id=user_sub)
         
         access_payload = {
             "user_id": user.user_id, # ID interno do seu banco
