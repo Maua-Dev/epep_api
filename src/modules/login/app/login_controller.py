@@ -1,5 +1,5 @@
-from uuid import UUID
 from src.shared.infra.external.observability.observability_aws import ObservabilityAWS
+from src.shared.domain.observability.observability_interface import IObservability
 from .login_usecase import LoginUsecase
 from src.shared.helpers.errors.controller_errors import MissingParameters, WrongTypeParameter
 from src.shared.helpers.errors.domain_errors import EntityError
@@ -10,7 +10,7 @@ from src.modules.login.app.login_viewmodel import LoginViewModel
 
 class LoginController:
 
-    def __init__(self, usecase: LoginUsecase, observability: ObservabilityAWS):
+    def __init__(self, usecase: LoginUsecase, observability: IObservability):
         self.usecase = usecase
         self.observability = observability
 
