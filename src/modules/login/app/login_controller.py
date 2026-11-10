@@ -6,7 +6,7 @@ from src.shared.helpers.errors.domain_errors import EntityError
 from src.shared.helpers.errors.usecase_errors import NoItemsFound, InvalidJwtFormat, EnvVarNotFound
 from src.shared.helpers.external_interfaces.external_interface import IRequest, IResponse
 from src.shared.helpers.external_interfaces.http_codes import OK, NotFound, BadRequest, InternalServerError
-
+from src.modules.login.app.login_viewmodel import LoginViewModel
 
 class LoginController:
 
@@ -20,7 +20,6 @@ class LoginController:
             
             id_token = request.data.get("id_token")
 
-            #TODO validações controller missing / wtp
             if id_token is None:
                 MissingParameters('id_token')
 
@@ -31,17 +30,16 @@ class LoginController:
                     fieldTypeReceived=id_token.__class__.__name__
                 )
             
-            access_token, refresh_token = self.usecase(
+            access_token, refresh_token, user = self.usecase(
                 id_token = id_token
             )
             
-            #TODO fazer o viewmodel
             
             return OK(
-                # passa o viewmodel em body:
-                # passa o resfresh token usando o Set-Cookie (olhar no arquivo src.shared.helpers.external_interfaces.http_codes)
-                # esse setcookie é uma chave pra ja setar esse retorno como um cookie no navegador do cara
-                # HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800
+                body=LoginViewModel(access_token=access_token, user=user).to_dict(),
+                headers={
+                    'Set-Cookie':[f'refresh_token={refresh_token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800']
+                }
             )
             
         except NoItemsFound as err:

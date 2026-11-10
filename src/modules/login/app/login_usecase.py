@@ -4,16 +4,16 @@ import re
 import os
 import time
 import secrets
-import jwt # Biblioteca PyJWT
 from uuid import UUID
 from google.oauth2 import id_token as google_id_token
 from google.auth.transport import requests
 import json
 import boto3
 
+from src.shared.domain.entities.user import User
 from src.shared.domain.repositories.user_repository_interface import IUserRepository
 from src.shared.helpers.errors.usecase_errors import InvalidJwtFormat, EnvVarNotFound
-from src.shared.infra.external.observability.observability_aws import ObservabilityAWS
+from src.shared.domain.observability.observability_interface import IObservability
 
 _JWT_B64 = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -27,7 +27,11 @@ def _is_jwt_shape(token: str) -> bool:
         # padding opcional: tenta decode
         pad = "=" * (-len(part) % 4)
         try:
-            base64.urlsafe_b64decode(part + pad)
+            base64.b64decode(
+                part +  pad,
+                altchars=b"-_",
+                validate=True
+                )
         except Exception:
             return False
     return True
@@ -56,7 +60,7 @@ class LoginUsecase:
     def __init__(
         self, 
         repo: IUserRepository, 
-        observability: ObservabilityAWS
+        observability: IObservability
     ):
         
         self.repo = repo
@@ -65,11 +69,8 @@ class LoginUsecase:
     def __call__(
         self,
         id_token: str
-    ) -> tuple[str, str]:
+    ) -> tuple[str, str, User]:
 
-        #TODO usar a função la em cima do is_jwt_shape para validar o formato
-        # se avaliar para false, raise InvalidJwtFormat
-        # usa tb um self.observability.log_error("Formato de JWT inválido")
         if not _is_jwt_shape(token=id_token):
             err = InvalidJwtFormat('Invalid JWT Format')
             self.observability.log_exception(err.message)
@@ -85,16 +86,13 @@ class LoginUsecase:
                 GOOGLE_CLIENT_ID
             )
             
-            user_sub = google_payload.get("sub") # user_id
+            user_sub = google_payload.get("sub")
             
         except ValueError as e:
             
             self.observability.log_exception(f"Falha na verificação do Google: {str(e)}")
             raise Exception("Token de autenticação inválido")
         
-        #TODO bate o user sub no nosso banco pra procurar o usuário
-        # se não encontrar, raise NoItemsFound
-        # da o nome pra variável de "user" pra alinha com o código abaixo
         try:
             user_sub = UUID(user_sub)
         except:
@@ -104,9 +102,9 @@ class LoginUsecase:
         user = self.repo.get_user(user_id=user_sub)
         
         access_payload = {
-            "user_id": user.user_id, # ID interno do seu banco
-            "role": user.role,      # Permissão (ex: 'admin')
-            "exp": int(time.time()) + (30 * 60)  # 30 minutos
+            "user_id": str(user.user_id),
+            "role": user.role,
+            "exp": int(time.time()) + (30 * 60)
         }
                 
         access_token = _sign_access_token(access_payload)
@@ -115,11 +113,4 @@ class LoginUsecase:
         
         # self.repo.save_refresh_token(user.user_id, refresh_token) - nao precisa implementar agora
 
-        return access_token, refresh_token
-        
-        
-            
-            
-       
-        
-        
+        return access_token, refresh_token, user
