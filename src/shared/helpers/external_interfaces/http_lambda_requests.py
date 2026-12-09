@@ -102,6 +102,7 @@ class LambdaHttpRequest(HttpRequest):
     raw_query_string: str
     headers: dict
     query_string_parameters: dict
+    path_parameters: dict
     request_context: dict
     http: LambdaDefaultHTTP
     body: Any
@@ -115,6 +116,7 @@ class LambdaHttpRequest(HttpRequest):
         _headers = data.get("headers")
         _query_string_parameters = data.get("queryStringParameters")
         _body = None
+        _path_parameters = data.get("pathParameters")
 
         if "body" in data:
             try:
@@ -129,6 +131,7 @@ class LambdaHttpRequest(HttpRequest):
         self.raw_query_string = data.get("rawQueryString")
         self.query_string_parameters = data.get("queryStringParameters")
         self.request_context = data.get("requestContext")
+        self.path_paramters = data.get("pathParameters")
         self.http = LambdaDefaultHTTP(self.request_context.get("http") if self.request_context else None)
 
         # injeta DEPOIS do body/query para o cliente não spoofar via payload
